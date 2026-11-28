@@ -59,19 +59,26 @@ asset sources for parsers and query files.
 - `queries/` in this repo is reserved for local overrides only. At the moment it
   contains a single Neovim 0.12 compatibility override for Markdown injections.
 
-On a new machine, the bootstrap path is:
+On a new machine, restore the locked plugin versions.
 
 ```bash
 nvim --headless "+Lazy! restore" +qa
-nvim --headless \
-  "+lua require('config.treesitter-languages').install():wait(300000)" \
-  +qa
 ```
 
-To sync upstream parser/query changes later:
+To update the plugin checkouts later, run the following command.
 
 ```bash
 nvim --headless "+Lazy! update nvim-treesitter nvim-treesitter-textobjects" +qa
+```
+
+After either operation, synchronize the parsers with the checked-out queries.
+This step waits for missing parsers to install and existing parsers to update.
+It exits nonzero on failure and can be rerun even if the plugin checkout is
+already at the required revision.
+
+```bash
+nvim_config="${XDG_CONFIG_HOME:-$HOME/.config}/${NVIM_APPNAME:-nvim}"
+nvim --headless -u "$nvim_config/init.lua" -l "$nvim_config/scripts/sync-treesitter.lua"
 ```
 
 If `tree-sitter` is missing from `PATH` or older than 0.26.1, startup skips

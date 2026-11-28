@@ -1,19 +1,4 @@
 local treesitter_languages = require 'config.treesitter-languages'
-local min_treesitter_cli = '0.26.1'
-
-local function treesitter_cli_available()
-  if vim.fn.executable 'tree-sitter' ~= 1 then
-    return false
-  end
-
-  local ok, result = pcall(function()
-    return vim.system({ 'tree-sitter', '--version' }, { text = true }):wait(1000)
-  end)
-  local version = ok and result.code == 0 and vim.version.parse(result.stdout)
-  return version and vim.version.ge(version, min_treesitter_cli)
-end
-
-local has_treesitter_cli = treesitter_cli_available()
 
 local function is_bigfile(bufnr)
   return vim.b[bufnr].bigfile_detected == 1
@@ -359,9 +344,9 @@ return {
     branch = 'main',
     lazy = false,
     build = function(plugin)
-      if not has_treesitter_cli then
+      if not treesitter_languages.has_cli then
         vim.notify(
-          ('Skipped Tree-sitter parser updates. Install tree-sitter-cli >= %s on PATH, then run :TSUpdate.'):format(min_treesitter_cli),
+          ('Skipped Tree-sitter parser updates. Install tree-sitter-cli >= %s on PATH, then run :TSUpdate.'):format(treesitter_languages.min_cli_version),
           vim.log.levels.WARN
         )
         return
@@ -386,7 +371,7 @@ return {
       treesitter.setup {
         install_dir = vim.fn.stdpath 'data' .. '/treesitter',
       }
-      if has_treesitter_cli then
+      if treesitter_languages.has_cli then
         treesitter_languages.install()
       end
 
