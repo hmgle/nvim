@@ -14,7 +14,6 @@ local function treesitter_cli_available()
 end
 
 local has_treesitter_cli = treesitter_cli_available()
-local render_markdown_filetypes = { 'markdown', 'rmd', 'Avante' }
 
 local function is_bigfile(bufnr)
   return vim.b[bufnr].bigfile_detected == 1
@@ -1118,33 +1117,29 @@ return {
 
   {
     'MeanderingProgrammer/render-markdown.nvim',
-    name = 'render-markdown',
     cmd = 'RenderMarkdown',
     dependencies = { 'nvim-tree/nvim-web-devicons' }, -- if you prefer nvim-web-devicons
-    init = function()
-      vim.g.render_markdown_config = {
-        enabled = false,
-        file_types = render_markdown_filetypes,
-        -- anti_conceal = {
-        --   enabled = false,
-        -- },
-        html = {
-          -- render_modes = true,
-          tag = {
-            kbd = {
-              scope_highlight = 'RenderMarkdownKeycap',
-            },
+    opts = {
+      enabled = false,
+      file_types = { 'markdown', 'rmd', 'Avante' },
+      html = {
+        tag = {
+          kbd = {
+            scope_highlight = 'RenderMarkdownKeycap',
           },
         },
-      }
-    end,
-    config = function()
+      },
+    },
+    config = function(_, opts)
+      require('render-markdown').setup(opts)
+
       if vim.fn.hlID 'RenderMarkdownKeycap' == 0 then
         vim.api.nvim_set_hl(0, 'RenderMarkdownKeycap', { link = 'Visual' })
       end
 
+      -- FileType already ran for buffers opened before the first command.
       for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-        if vim.api.nvim_buf_is_loaded(buf) and vim.tbl_contains(render_markdown_filetypes, vim.bo[buf].filetype) then
+        if vim.api.nvim_buf_is_loaded(buf) and vim.tbl_contains(opts.file_types, vim.bo[buf].filetype) then
           vim.api.nvim_exec_autocmds('FileType', { group = 'RenderMarkdown', buffer = buf, modeline = false })
         end
       end
