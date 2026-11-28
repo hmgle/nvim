@@ -346,24 +346,29 @@ return {
     build = function(plugin)
       if not treesitter_languages.has_cli then
         vim.notify(
-          ('Skipped Tree-sitter parser updates. Install tree-sitter-cli >= %s on PATH, then run :TSUpdate.'):format(treesitter_languages.min_cli_version),
+          ('Skipped Tree-sitter sync. Install tree-sitter-cli >= %s on PATH, then rerun the headless sync command in the README.'):format(
+            treesitter_languages.min_cli_version
+          ),
           vim.log.levels.WARN
         )
         return
       end
 
       require('lazy').load { plugins = { plugin } }
-      -- Keep Lazy's build task pending until nvim-treesitter finishes updating.
       local build = require('lazy.async').running()
-      local update_error, updated
-      require('nvim-treesitter').update(nil, { summary = true }):await(vim.schedule_wrap(function(err, result)
-        update_error, updated = err, result
-        build:resume()
-      end))
-      build:suspend()
-      if update_error or not updated then
-        error(update_error or 'Tree-sitter parser update failed. See :TSLog for details.')
-      end
+      local sync = require 'config.treesitter-sync'
+      sync(function(task)
+        local task_error, result
+        task:await(vim.schedule_wrap(function(err, value)
+          task_error, result = err, value
+          build:resume()
+        end))
+        build:suspend()
+        if task_error then
+          error(task_error)
+        end
+        return result
+      end)
     end,
     config = function()
       local treesitter = require 'nvim-treesitter'
@@ -372,7 +377,7 @@ return {
         install_dir = vim.fn.stdpath 'data' .. '/treesitter',
       }
       if treesitter_languages.has_cli then
-        treesitter_languages.install()
+        treesitter_languages.startup_install = treesitter.install(treesitter_languages.parsers)
       end
 
       require 'config.treesitter'

@@ -46,13 +46,4 @@ M.rainbow = {
   'zig',
 }
 
-local install_task
-
-function M.install()
-  if not install_task then
-    install_task = require('nvim-treesitter').install(M.parsers)
-  end
-  return install_task
-end
-
 return M

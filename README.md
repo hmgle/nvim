@@ -71,15 +71,15 @@ To update the plugin checkouts later, run the following command.
 nvim --headless "+Lazy! update nvim-treesitter nvim-treesitter-textobjects" +qa
 ```
 
-After either operation, synchronize the parsers with the checked-out queries.
-This step repairs incomplete installations, updates existing parsers, and checks
-that the expected parser and query files are present.
+When the Tree-sitter checkout changes, Lazy's build hook synchronizes the
+parsers with its queries and waits for verification. To rerun the same check
+after either command (including when the checkout was already current), use
+the headless command below. It repairs incomplete installations, updates
+existing parsers, and exits nonzero on failure.
 If a backup restored a query link as a directory, sync accepts it when its
 `.scm` files match the checkout byte for byte. If the files differ, or a
 parser rebuild reports `EEXIST` at that directory, move it outside the
 installation's `queries/` directory and rerun sync.
-It exits nonzero on failure and can be rerun even if the plugin checkout is
-already at the required revision.
 
 ```bash
 nvim_config="${XDG_CONFIG_HOME:-$HOME/.config}/${NVIM_APPNAME:-nvim}"
@@ -88,9 +88,9 @@ nvim --headless -u "$nvim_config/init.lua" -l "$nvim_config/scripts/sync-treesit
 
 If `tree-sitter` is missing from `PATH` or older than 0.26.1, startup skips
 automatic parser installation. Lazy warns when it skips a parser update.
-Install a supported CLI, restart Neovim to install missing parsers, then run
-`:TSUpdate` to sync existing parsers. Once it finishes, restart Neovim to load
-the rebuilt parsers. If the buffer's highlight query fails to load, the buffer
+Install a supported CLI and rerun the headless sync command above.
+Once it finishes, restart Neovim to load the rebuilt parsers.
+If the buffer's highlight query fails to load, the buffer
 uses Vim syntax highlighting when enabled. Tree-sitter skips failed highlight
 queries for injected languages such as Markdown code fences.
 If `:TSUpdate` fails with `ENOENT ... 'tree-sitter'`, check the `PATH` used to
