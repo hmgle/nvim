@@ -1,4 +1,6 @@
 local treesitter_languages = require 'config.treesitter-languages'
+local has_treesitter_cli = vim.fn.executable 'tree-sitter' == 1
+local render_markdown_filetypes = { 'markdown', 'rmd', 'Avante' }
 
 local function is_bigfile(bufnr)
   return vim.b[bufnr].bigfile_detected == 1
@@ -343,14 +345,14 @@ return {
     'nvim-treesitter/nvim-treesitter',
     branch = 'main',
     lazy = false,
-    build = ':TSUpdate',
+    build = has_treesitter_cli and ':TSUpdate' or false,
     config = function()
       local treesitter = require 'nvim-treesitter'
 
       treesitter.setup {
         install_dir = vim.fn.stdpath 'data' .. '/treesitter',
       }
-      if vim.fn.executable 'tree-sitter' == 1 then
+      if has_treesitter_cli then
         treesitter_languages.install()
       end
 
@@ -1084,10 +1086,10 @@ return {
     name = 'render-markdown',
     cmd = 'RenderMarkdown',
     dependencies = { 'nvim-tree/nvim-web-devicons' }, -- if you prefer nvim-web-devicons
-    config = function()
-      require('render-markdown').setup {
+    init = function()
+      vim.g.render_markdown_config = {
         enabled = false,
-        file_types = { 'markdown', 'rmd', 'Avante' },
+        file_types = render_markdown_filetypes,
         -- anti_conceal = {
         --   enabled = false,
         -- },
@@ -1100,9 +1102,16 @@ return {
           },
         },
       }
-
+    end,
+    config = function()
       if vim.fn.hlID 'RenderMarkdownKeycap' == 0 then
         vim.api.nvim_set_hl(0, 'RenderMarkdownKeycap', { link = 'Visual' })
+      end
+
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_is_loaded(buf) and vim.tbl_contains(render_markdown_filetypes, vim.bo[buf].filetype) then
+          vim.api.nvim_exec_autocmds('FileType', { group = 'RenderMarkdown', buffer = buf, modeline = false })
+        end
       end
     end,
   },

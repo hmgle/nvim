@@ -83,9 +83,11 @@ nvim --headless \
 ```
 
 If `tree-sitter` is missing from `PATH`, startup skips automatic parser
-installation and leaves existing parsers available. Install `tree-sitter-cli`
-and restart Neovim to resume installation. If `:TSUpdate` fails with
-`ENOENT ... 'tree-sitter'`, check the `PATH` used to launch Neovim.
+installation and Lazy skips its `:TSUpdate` build hook, leaving existing parsers
+available. Install `tree-sitter-cli` and restart Neovim to install missing
+parsers. Run `:TSUpdate` to update existing parsers after a skipped build hook.
+If `:TSUpdate` fails with `ENOENT ... 'tree-sitter'`, check the `PATH` used to
+launch Neovim.
 
 If we need to patch an upstream query for Neovim behavior, prefer adding the smallest possible
 override file under this repo's `queries/` instead of vendoring the whole upstream query tree.
