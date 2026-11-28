@@ -25,6 +25,9 @@ Package manager installs are preferred over `npm`.
 Common install commands:
 
 ```bash
+# Arch Linux
+sudo pacman -S tree-sitter-cli
+
 # Debian / Ubuntu
 sudo apt install tree-sitter-cli
 
@@ -79,11 +82,20 @@ nvim --headless \
   +qa
 ```
 
-If `:TSUpdate` fails with `ENOENT ... 'tree-sitter'`, the local `tree-sitter-cli`
-binary is missing from `PATH`.
+If `tree-sitter` is missing from `PATH`, startup skips automatic parser
+installation and leaves existing parsers available. Install `tree-sitter-cli`
+and restart Neovim to resume installation. If `:TSUpdate` fails with
+`ENOENT ... 'tree-sitter'`, check the `PATH` used to launch Neovim.
 
 If we need to patch an upstream query for Neovim behavior, prefer adding the smallest possible
 override file under this repo's `queries/` instead of vendoring the whole upstream query tree.
+
+### Terminal Startup
+
+If Neovim reports `E1568`, the terminal did not answer its startup probe. Try
+`NVIM_NOTTYFAST=1 nvim README.md` in that terminal. For affected shells, set
+`NVIM_NOTTYFAST=1` in the shell environment before starting Neovim; setting it in
+`init.lua` is too late (`:help 'ttyfast'`).
 
 ## Directory Structure
 

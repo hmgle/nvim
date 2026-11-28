@@ -345,15 +345,14 @@ return {
     lazy = false,
     build = ':TSUpdate',
     config = function()
-      local parser_dir = vim.fn.stdpath 'data' .. '/treesitter'
-      vim.opt.runtimepath:prepend(parser_dir)
-
       local treesitter = require 'nvim-treesitter'
 
       treesitter.setup {
-        install_dir = parser_dir,
+        install_dir = vim.fn.stdpath 'data' .. '/treesitter',
       }
-      treesitter_languages.install()
+      if vim.fn.executable 'tree-sitter' == 1 then
+        treesitter_languages.install()
+      end
 
       require 'config.treesitter'
       require('config.treesitter-textobjects').setup()
@@ -1083,7 +1082,7 @@ return {
   {
     'MeanderingProgrammer/render-markdown.nvim',
     name = 'render-markdown',
-    ft = { 'markdown', 'md', 'rmd', 'Avante' },
+    cmd = 'RenderMarkdown',
     dependencies = { 'nvim-tree/nvim-web-devicons' }, -- if you prefer nvim-web-devicons
     config = function()
       require('render-markdown').setup {
