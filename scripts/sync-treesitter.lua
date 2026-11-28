@@ -14,6 +14,7 @@ local parser_dir = config.get_install_dir 'parser'
 local revision_dir = config.get_install_dir 'parser-info'
 local query_dir = config.get_install_dir 'queries'
 local bundled = require('nvim-treesitter.install').get_package_path('runtime', 'queries')
+local verified_copies = {}
 
 local function verify_copy(source, target)
   local expected = {}
@@ -66,6 +67,7 @@ local function invalid_asset(lang)
     return target
   elseif stat.type == 'directory' then
     verify_copy(source, target)
+    verified_copies[lang] = true
     return
   elseif vim.uv.fs_realpath(target) ~= expected_source then
     return target
@@ -78,9 +80,48 @@ local function invalid_asset(lang)
   end
 end
 
+local function run_task(action, targets, options)
+  local function run()
+    return action(targets, options):wait(timeout_ms)
+  end
+  if not next(verified_copies) then
+    return run()
+  end
+
+  -- Both operations reload the registry, fire User TSUpdate, then expand
+  -- requires. Keep verified copies out of that expansion. Explicit targets
+  -- still run, including any parser that needs its own revision updated.
+  local saved = {}
+  local hook = vim.api.nvim_create_autocmd('User', {
+    pattern = 'TSUpdate',
+    callback = function()
+      for _, spec in pairs(require 'nvim-treesitter.parsers') do
+        if spec.requires then
+          local remaining = vim.tbl_filter(function(lang)
+            return not verified_copies[lang]
+          end, spec.requires)
+          if #remaining < #spec.requires then
+            saved[spec] = spec.requires
+            spec.requires = remaining
+          end
+        end
+      end
+    end,
+  })
+  local ok, result = pcall(run)
+  vim.api.nvim_del_autocmd(hook)
+  for spec, requires in pairs(saved) do
+    spec.requires = requires
+  end
+  if not ok then
+    error(result)
+  end
+  return result
+end
+
 local incomplete = vim.tbl_filter(invalid_asset, expected)
 if #incomplete > 0 then
-  local repaired = ts.install(incomplete, { force = true, summary = true }):wait(timeout_ms)
+  local repaired = run_task(ts.install, incomplete, { force = true, summary = true })
   assert(repaired, 'Tree-sitter repair failed. See the installation messages above.')
 end
 
@@ -91,7 +132,7 @@ local updates = vim.tbl_filter(function(lang)
   return repo and (not repo.revision or vim.fn.readblob(vim.fs.joinpath(revision_dir, lang .. '.revision')) ~= repo.revision)
 end, expected)
 if #updates > 0 then
-  local updated = ts.update(updates, { summary = true }):wait(timeout_ms)
+  local updated = run_task(ts.update, updates, { summary = true })
   assert(updated, 'Tree-sitter parser update failed. See the update messages above.')
 end
 

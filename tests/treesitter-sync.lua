@@ -12,11 +12,11 @@ assert(gen.code == 0, gen.stderr)
 require('nvim-treesitter').setup { install_dir = assets }
 local languages = require 'config.treesitter-languages'
 languages.parsers = { 'go' }
--- Use local parser builds and the plugin's own Go and C# query directories.
+-- Use local parser builds and the plugin's own queries and dependencies.
 vim.api.nvim_create_autocmd('User', {
   pattern = 'TSUpdate',
   callback = function()
-    for _, lang in ipairs { 'go', 'c_sharp' } do
+    for _, lang in ipairs { 'go', 'c_sharp', 'javascript' } do
       require('nvim-treesitter.parsers')[lang].install_info = { path = grammar, revision = 'fixture' }
     end
   end,
@@ -89,6 +89,23 @@ vim.fn.writefile({ '(obsolete_node) @error' }, go .. '/removed.scm')
 assert(not pcall(sync), 'obsolete query must fail verification')
 assert(vim.uv.fs_unlink(go .. '/removed.scm'))
 sync()
+
+-- Both update() and forced install() expand JavaScript's query dependencies.
+assert(require('nvim-treesitter').install('javascript'):wait(30000))
+local ecma = assets .. '/queries/ecma'
+local ecma_inode = assert(vim.uv.fs_lstat(ecma)).ino
+local js_revision = assets .. '/parser-info/javascript.revision'
+local js_parser = assets .. '/parser/javascript.so'
+vim.fn.writefile({ 'previous' }, js_revision, 'b')
+sync()
+assert(vim.fn.readblob(js_revision) == 'fixture', 'the first sync must update JavaScript')
+assert(vim.uv.fs_unlink(js_parser))
+assert(vim.uv.fs_unlink(assets .. '/queries/jsx'))
+sync()
+assert(vim.fn.filereadable(js_parser) == 1, 'the first sync must repair JavaScript')
+assert(vim.fn.filereadable(assets .. '/queries/jsx/highlights.scm') == 1, 'missing dependencies must still be repaired')
+assert(vim.uv.fs_lstat(ecma).type == 'directory' and vim.uv.fs_lstat(ecma).ino == ecma_inode, 'sync must preserve the verified ecma directory')
+assert(vim.list_contains(require('nvim-treesitter.parsers').javascript.requires, 'ecma'), 'sync must restore the parser registry')
 
 vim.fn.delete(scratch, 'rf')
 print 'Tree-sitter sync regression checks passed'
