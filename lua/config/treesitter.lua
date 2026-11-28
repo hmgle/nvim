@@ -7,6 +7,32 @@ local disabled_highlights = {
 
 local group = vim.api.nvim_create_augroup('native-treesitter', { clear = true })
 
+local no_highlights = { query = function() end }
+
+local function check_highlight_query(lang)
+  local ok, err = pcall(vim.treesitter.query.get, lang, 'highlights')
+  if not ok then
+    vim.schedule(function()
+      vim.notify_once(('Tree-sitter highlights failed for %s. Run :TSUpdate and restart Neovim.\n%s'):format(lang, err), vim.log.levels.WARN)
+    end)
+  end
+  return ok
+end
+
+local function guard_injected_highlights(highlighter)
+  local get_query = highlighter.get_query
+  local queries = {}
+
+  -- Neovim can discover injected languages during redraw. Its get_query()
+  -- destroys the buffer's highlighter if compiling any language's query fails.
+  function highlighter:get_query(lang)
+    if not queries[lang] then
+      queries[lang] = check_highlight_query(lang) and get_query(self, lang) or no_highlights
+    end
+    return queries[lang]
+  end
+end
+
 local function maybe_start(bufnr)
   if not vim.api.nvim_buf_is_valid(bufnr) then
     return
@@ -23,18 +49,23 @@ local function maybe_start(bufnr)
   end
 
   -- Check the query before the highlighter changes the buffer's syntax state.
-  local lang = parser:lang()
-  local ok, err = pcall(vim.treesitter.query.get, lang, 'highlights')
-  if not ok then
+  if not check_highlight_query(parser:lang()) then
     vim.treesitter.stop(bufnr)
     if vim.g.syntax_on == 1 and vim.bo[bufnr].syntax == '' then
       vim.bo[bufnr].syntax = vim.bo[bufnr].filetype
     end
-    vim.notify_once(('Tree-sitter highlights failed for %s. Run :TSUpdate and restart Neovim.\n%s'):format(lang, err), vim.log.levels.WARN)
     return
   end
 
-  vim.treesitter.start(bufnr)
+  local highlighters = vim.treesitter.highlighter
+  local highlighter = highlighters.active[bufnr]
+  if not highlighter or highlighter.tree ~= parser then
+    vim.treesitter.start(bufnr)
+    highlighter = highlighters.active[bufnr]
+  end
+  if highlighter.get_query == highlighters.get_query then
+    guard_injected_highlights(highlighter)
+  end
 end
 
 function M.setup()

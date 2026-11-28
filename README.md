@@ -85,8 +85,9 @@ If `tree-sitter` is missing from `PATH` or older than 0.26.1, startup skips
 automatic parser installation. Lazy warns when it skips a parser update.
 Install a supported CLI, restart Neovim to install missing parsers, then run
 `:TSUpdate` to sync existing parsers. Once it finishes, restart Neovim to load
-the rebuilt parsers. If an incompatible highlight query fails to load, the
-buffer uses Vim syntax highlighting when enabled.
+the rebuilt parsers. If the buffer's highlight query fails to load, the buffer
+uses Vim syntax highlighting when enabled. Tree-sitter skips failed highlight
+queries for injected languages such as Markdown code fences.
 If `:TSUpdate` fails with `ENOENT ... 'tree-sitter'`, check the `PATH` used to
 launch Neovim.
 
