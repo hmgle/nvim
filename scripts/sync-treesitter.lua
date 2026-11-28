@@ -15,7 +15,7 @@ local revision_dir = config.get_install_dir 'parser-info'
 local query_dir = config.get_install_dir 'queries'
 local bundled = require('nvim-treesitter.install').get_package_path('runtime', 'queries')
 
-local function missing_asset(lang)
+local function invalid_asset(lang)
   local repo = parsers[lang].install_info
   local parser = vim.fs.joinpath(parser_dir, lang .. '.so')
   if repo and vim.fn.filereadable(parser) == 0 then
@@ -38,18 +38,23 @@ local function missing_asset(lang)
       return
     end
     source = vim.fs.joinpath(vim.fs.normalize(repo.path), repo.queries)
+  elseif vim.fn.isdirectory(source) == 0 then
+    return -- This language has no bundled queries.
   end
-  if vim.fn.isdirectory(source) == 1 then
-    for name in vim.fs.dir(source) do
-      local query = vim.fs.joinpath(target, name)
-      if vim.endswith(name, '.scm') and vim.fn.filereadable(query) == 0 then
-        return query
-      end
+
+  local expected_source = vim.uv.fs_realpath(source)
+  if not expected_source or vim.uv.fs_realpath(target) ~= expected_source then
+    return target
+  end
+  for name in vim.fs.dir(source) do
+    local query = vim.fs.joinpath(target, name)
+    if vim.endswith(name, '.scm') and vim.fn.filereadable(query) == 0 then
+      return query
     end
   end
 end
 
-local incomplete = vim.tbl_filter(missing_asset, expected)
+local incomplete = vim.tbl_filter(invalid_asset, expected)
 if #incomplete > 0 then
   local repaired = ts.install(incomplete, { force = true, summary = true }):wait(timeout_ms)
   assert(repaired, 'Tree-sitter repair failed. See the installation messages above.')
@@ -58,8 +63,8 @@ end
 local updated = ts.update(nil, { summary = true }):wait(timeout_ms)
 assert(updated, 'Tree-sitter parser update failed. See the update messages above.')
 for _, lang in ipairs(expected) do
-  local missing = missing_asset(lang)
-  if missing then
-    error('Missing Tree-sitter asset after synchronization: ' .. missing)
+  local invalid = invalid_asset(lang)
+  if invalid then
+    error('Invalid Tree-sitter asset after synchronization: ' .. invalid)
   end
 end

@@ -36,6 +36,21 @@ assert(vim.uv.fs_rmdir(target))
 sync()
 assert(vim.fn.filereadable(target .. '/highlights.scm') == 1)
 
+-- A previous checkout can supply every expected filename at the wrong revision.
+local current = assert(vim.uv.fs_realpath(target))
+local stale = scratch .. '/old-queries'
+vim.fn.mkdir(stale)
+for name in vim.fs.dir(current) do
+  if vim.endswith(name, '.scm') then
+    assert(vim.uv.fs_copyfile(current .. '/' .. name, stale .. '/' .. name))
+  end
+end
+vim.fn.writefile({ '(obsolete_node) @error' }, stale .. '/highlights.scm')
+assert(vim.uv.fs_unlink(target))
+assert(vim.uv.fs_symlink(stale, target, { dir = true }))
+sync()
+assert(vim.uv.fs_realpath(target) == current, 'sync must relink queries to the current checkout')
+
 local parser = assets .. '/parser/go.so'
 assert(vim.uv.fs_unlink(parser))
 sync()
