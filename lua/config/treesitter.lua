@@ -21,6 +21,18 @@ local function maybe_start(bufnr)
     return
   end
 
+  -- Check the query before the highlighter changes the buffer's syntax state.
+  local lang = parser:lang()
+  local ok, err = pcall(vim.treesitter.query.get, lang, 'highlights')
+  if not ok then
+    vim.treesitter.stop(bufnr)
+    if vim.g.syntax_on == 1 and vim.bo[bufnr].syntax == '' then
+      vim.bo[bufnr].syntax = vim.bo[bufnr].filetype
+    end
+    vim.notify_once(('Tree-sitter highlights failed for %s. Run :TSUpdate and restart Neovim.\n%s'):format(lang, err), vim.log.levels.WARN)
+    return
+  end
+
   vim.treesitter.start(bufnr)
 end
 
