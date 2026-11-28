@@ -26,6 +26,15 @@ local function sync()
   dofile(root .. '/scripts/sync-treesitter.lua')
 end
 
+local function copy_queries(source, dest)
+  vim.fn.mkdir(dest)
+  for name in vim.fs.dir(source) do
+    if vim.endswith(name, '.scm') then
+      assert(vim.uv.fs_copyfile(source .. '/' .. name, dest .. '/' .. name))
+    end
+  end
+end
+
 -- An extra installed language fails to link its queries after recording the revision.
 local target = assets .. '/queries/c_sharp'
 vim.fn.mkdir(target, 'p')
@@ -39,12 +48,7 @@ assert(vim.fn.filereadable(target .. '/highlights.scm') == 1)
 -- A previous checkout can supply every expected filename at the wrong revision.
 local current = assert(vim.uv.fs_realpath(target))
 local stale = scratch .. '/old-queries'
-vim.fn.mkdir(stale)
-for name in vim.fs.dir(current) do
-  if vim.endswith(name, '.scm') then
-    assert(vim.uv.fs_copyfile(current .. '/' .. name, stale .. '/' .. name))
-  end
-end
+copy_queries(current, stale)
 vim.fn.writefile({ '(obsolete_node) @error' }, stale .. '/highlights.scm')
 assert(vim.uv.fs_unlink(target))
 assert(vim.uv.fs_symlink(stale, target, { dir = true }))
@@ -60,6 +64,31 @@ local revision = assets .. '/parser-info/go.revision'
 assert(vim.uv.fs_unlink(revision))
 sync()
 assert(vim.fn.readfile(revision)[1] == 'fixture')
+vim.fn.writefile({ 'previous' }, revision, 'b')
+sync()
+assert(vim.fn.readblob(revision) == 'fixture', 'outdated parser revisions must still be updated')
+
+-- A backup may have materialized links, including query-only dependencies.
+local go = assets .. '/queries/go'
+local source = assert(vim.uv.fs_realpath(go))
+assert(vim.uv.fs_unlink(go))
+copy_queries(source, go)
+copy_queries(vim.fs.joinpath(vim.fs.dirname(source), 'ecma'), assets .. '/queries/ecma')
+local before = assert(vim.uv.fs_stat(parser))
+sync()
+assert(vim.uv.fs_lstat(go).type == 'directory')
+assert(vim.deep_equal(before.mtime, vim.uv.fs_stat(parser).mtime), 'matching copies must not rebuild the parser')
+
+local highlights = go .. '/highlights.scm'
+vim.fn.writefile({ '(obsolete_node) @error' }, highlights)
+assert(not pcall(sync), 'changed query must fail verification')
+assert(vim.uv.fs_unlink(highlights))
+assert(not pcall(sync), 'missing query must fail verification')
+assert(vim.uv.fs_copyfile(source .. '/highlights.scm', highlights))
+vim.fn.writefile({ '(obsolete_node) @error' }, go .. '/removed.scm')
+assert(not pcall(sync), 'obsolete query must fail verification')
+assert(vim.uv.fs_unlink(go .. '/removed.scm'))
+sync()
 
 vim.fn.delete(scratch, 'rf')
 print 'Tree-sitter sync regression checks passed'

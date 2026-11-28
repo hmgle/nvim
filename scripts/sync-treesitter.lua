@@ -15,6 +15,24 @@ local revision_dir = config.get_install_dir 'parser-info'
 local query_dir = config.get_install_dir 'queries'
 local bundled = require('nvim-treesitter.install').get_package_path('runtime', 'queries')
 
+local function verify_copy(source, target)
+  local expected = {}
+  for name in vim.fs.dir(source) do
+    if vim.endswith(name, '.scm') then
+      expected[name] = true
+      local copy = vim.fs.joinpath(target, name)
+      if vim.fn.filereadable(copy) == 0 or vim.fn.readblob(copy) ~= vim.fn.readblob(vim.fs.joinpath(source, name)) then
+        error(('Query copy differs at %s. Move %s aside and rerun sync.'):format(copy, target))
+      end
+    end
+  end
+  for name in vim.fs.dir(target) do
+    if vim.endswith(name, '.scm') and not expected[name] then
+      error(('Unexpected query %s in %s. Move it aside and rerun sync.'):format(name, target))
+    end
+  end
+end
+
 local function invalid_asset(lang)
   local repo = parsers[lang].install_info
   local parser = vim.fs.joinpath(parser_dir, lang .. '.so')
@@ -43,7 +61,13 @@ local function invalid_asset(lang)
   end
 
   local expected_source = vim.uv.fs_realpath(source)
-  if not expected_source or vim.uv.fs_realpath(target) ~= expected_source then
+  local stat = vim.uv.fs_lstat(target)
+  if not expected_source or not stat then
+    return target
+  elseif stat.type == 'directory' then
+    verify_copy(source, target)
+    return
+  elseif vim.uv.fs_realpath(target) ~= expected_source then
     return target
   end
   for name in vim.fs.dir(source) do
@@ -60,8 +84,17 @@ if #incomplete > 0 then
   assert(repaired, 'Tree-sitter repair failed. See the installation messages above.')
 end
 
-local updated = ts.update(nil, { summary = true }):wait(timeout_ms)
-assert(updated, 'Tree-sitter parser update failed. See the update messages above.')
+-- Updating "all" would relink even verified directory copies of query-only
+-- languages. Ask the updater for parser revisions that still need its work.
+local updates = vim.tbl_filter(function(lang)
+  local repo = parsers[lang].install_info
+  return repo and (not repo.revision or vim.fn.readblob(vim.fs.joinpath(revision_dir, lang .. '.revision')) ~= repo.revision)
+end, expected)
+if #updates > 0 then
+  local updated = ts.update(updates, { summary = true }):wait(timeout_ms)
+  assert(updated, 'Tree-sitter parser update failed. See the update messages above.')
+end
+
 for _, lang in ipairs(expected) do
   local invalid = invalid_asset(lang)
   if invalid then

@@ -74,6 +74,10 @@ nvim --headless "+Lazy! update nvim-treesitter nvim-treesitter-textobjects" +qa
 After either operation, synchronize the parsers with the checked-out queries.
 This step repairs incomplete installations, updates existing parsers, and checks
 that the expected parser and query files are present.
+If a backup restored a query link as a directory, sync accepts it when its
+`.scm` files match the checkout byte for byte. If the files differ, or a
+parser rebuild reports `EEXIST` at that directory, move it outside the
+installation's `queries/` directory and rerun sync.
 It exits nonzero on failure and can be rerun even if the plugin checkout is
 already at the required revision.
 
