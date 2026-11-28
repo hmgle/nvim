@@ -1,6 +1,8 @@
 -- nvim --headless -u NONE -i NONE -l tests/treesitter-highlights.lua
+-- nvim --headless -u ./init.lua -i NONE -l tests/treesitter-highlights.lua
 local config = vim.fs.dirname(vim.fs.dirname(vim.fs.abspath(arg[0])))
 vim.opt.runtimepath:prepend(config)
+vim.cmd 'filetype plugin on'
 vim.cmd 'syntax on'
 
 local warnings = {}
@@ -40,8 +42,11 @@ assert(has_capture(0, 'markdown'), 'Markdown must stay highlighted')
 assert(has_capture(7, 'vim'), 'valid injections must stay highlighted')
 assert(vim.b[buf].ts_highlight, 'the Markdown highlighter must stay active')
 
-vim.cmd.enew { bang = true }
-vim.bo.filetype = 'lua'
+local path = vim.fn.tempname() .. '.lua'
+vim.fn.writefile({ 'local value = 1' }, path)
+vim.cmd.edit { path, bang = true }
+assert(vim.bo.filetype == 'lua')
+assert(vim.bo.omnifunc == 'v:lua.vim.lua_omnifunc', 'the built-in Lua ftplugin must finish loading')
 assert(not vim.b.ts_highlight, 'the same query must fall back for a Lua buffer')
 assert(vim.bo.syntax == 'lua', 'Lua must use Vim syntax highlighting')
 

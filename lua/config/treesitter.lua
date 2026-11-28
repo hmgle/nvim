@@ -33,21 +33,9 @@ local function guard_injected_highlights(highlighter)
   end
 end
 
-local function maybe_start(bufnr)
-  if not vim.api.nvim_buf_is_valid(bufnr) then
-    return
-  end
+local native_start = vim.treesitter.start
 
-  if vim.bo[bufnr].buftype ~= '' or vim.b[bufnr].bigfile_disable_treesitter or disabled_highlights[vim.bo[bufnr].filetype] then
-    pcall(vim.treesitter.stop, bufnr)
-    return
-  end
-
-  local parser = vim.treesitter.get_parser(bufnr)
-  if not parser then
-    return
-  end
-
+local function start_checked(bufnr, parser)
   -- Check the query before the highlighter changes the buffer's syntax state.
   if not check_highlight_query(parser:lang()) then
     vim.treesitter.stop(bufnr)
@@ -60,11 +48,39 @@ local function maybe_start(bufnr)
   local highlighters = vim.treesitter.highlighter
   local highlighter = highlighters.active[bufnr]
   if not highlighter or highlighter.tree ~= parser then
-    vim.treesitter.start(bufnr)
+    native_start(bufnr, parser:lang())
     highlighter = highlighters.active[bufnr]
   end
   if highlighter.get_query == highlighters.get_query then
     guard_injected_highlights(highlighter)
+  end
+end
+
+-- Built-in ftplugins call start() during FileType, before our autocmd runs.
+function vim.treesitter.start(bufnr, lang)
+  if not bufnr or bufnr == 0 then
+    bufnr = vim.api.nvim_get_current_buf()
+  end
+  local parser = vim.treesitter.get_parser(bufnr, lang)
+  if parser then
+    return start_checked(bufnr, parser)
+  end
+  return native_start(bufnr, lang)
+end
+
+local function maybe_start(bufnr)
+  if not vim.api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+
+  if vim.bo[bufnr].buftype ~= '' or vim.b[bufnr].bigfile_disable_treesitter or disabled_highlights[vim.bo[bufnr].filetype] then
+    pcall(vim.treesitter.stop, bufnr)
+    return
+  end
+
+  local parser = vim.treesitter.get_parser(bufnr)
+  if parser then
+    start_checked(bufnr, parser)
   end
 end
 
