@@ -8,7 +8,7 @@ A Lua-based Neovim configuration using lazy.nvim for plugin management.
 - Git >= 2.19.0
 - CMake, make, GCC/Clang (for telescope-fzf-native)
 - ripgrep (`rg`) and ast-grep (`ast-grep`) (for grug-far search/replace)
-- `tree-sitter-cli` (required for `:TSInstall*` / `:TSUpdate*`)
+- `tree-sitter-cli` >= 0.26.1 (required for `:TSInstall*` / `:TSUpdate*`)
 - Node.js (for LSP servers and formatters)
 - A Nerd Font (optional, for icons)
 
@@ -19,34 +19,29 @@ git clone https://github.com/hmgle/nvim.git ~/.config/nvim
 nvim
 ```
 
-Install `tree-sitter-cli` before running `:TSInstall*` or `:TSUpdate*`.
+Install `tree-sitter-cli` 0.26.1 or later before running `:TSInstall*` or `:TSUpdate*`.
 Package manager installs are preferred over `npm`.
 
-Common install commands:
+Debian 13 (trixie) ships [`tree-sitter-cli` 0.22.6](https://packages.debian.org/trixie/tree-sitter-cli).
+Use Cargo below or install a [Tree-sitter release binary](https://github.com/tree-sitter/tree-sitter/releases)
+as `tree-sitter` on `PATH`.
 
 ```bash
 # Arch Linux
 sudo pacman -S tree-sitter-cli
 
-# Debian / Ubuntu
-sudo apt install tree-sitter-cli
-
 # macOS (Homebrew)
-brew install tree-sitter
+brew install tree-sitter-cli
 
 # Rust toolchain fallback
 cargo install --locked tree-sitter-cli
 ```
 
-Verify it is available in `PATH`:
+Check that the CLI found on `PATH` reports version 0.26.1 or later.
 
 ```bash
 tree-sitter --version
 ```
-
-Verify that the installed `tree-sitter-cli` version satisfies the requirement of
-the currently pinned `nvim-treesitter` revision. If your distro package is too
-old, prefer the `cargo` install above or an upstream release binary.
 
 Plugins install automatically on first launch. Mason automatically enables LSP
 servers that are already installed; use `:Mason` to install or remove servers.
@@ -76,16 +71,15 @@ nvim --headless \
 To sync upstream parser/query changes later:
 
 ```bash
-nvim --headless \
-  "+Lazy! update nvim-treesitter nvim-treesitter-textobjects" \
-  "+lua require('nvim-treesitter').update():wait(300000)" \
-  +qa
+nvim --headless "+Lazy! update nvim-treesitter nvim-treesitter-textobjects" +qa
 ```
 
-If `tree-sitter` is missing from `PATH`, startup skips automatic parser
-installation and Lazy skips its `:TSUpdate` build hook, leaving existing parsers
-available. Install `tree-sitter-cli` and restart Neovim to install missing
-parsers. Run `:TSUpdate` to update existing parsers after a skipped build hook.
+If `tree-sitter` is missing from `PATH` or older than 0.26.1, startup skips
+automatic parser installation. Lazy warns when it skips a parser update.
+Install a supported CLI, restart Neovim to install missing parsers, then run
+`:TSUpdate` to sync existing parsers. Once it finishes, restart Neovim to load
+the rebuilt parsers. If an incompatible highlight query fails to load, the
+buffer uses Vim syntax highlighting when enabled.
 If `:TSUpdate` fails with `ENOENT ... 'tree-sitter'`, check the `PATH` used to
 launch Neovim.
 
