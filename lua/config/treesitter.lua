@@ -1,6 +1,7 @@
 local M = {}
 
 local disabled_highlights = {
+  rmd = true, -- Keep Vim syntax highlighting for R Markdown code chunks.
   yaml = true, -- Disable yaml highlighting because Helm sucks :<
 }
 

@@ -1131,6 +1131,7 @@ return {
       },
     },
     config = function(_, opts)
+      vim.treesitter.language.register('markdown', 'rmd')
       require('render-markdown').setup(opts)
 
       if vim.fn.hlID 'RenderMarkdownKeycap' == 0 then
