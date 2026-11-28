@@ -50,6 +50,23 @@ assert(vim.bo.omnifunc == 'v:lua.vim.lua_omnifunc', 'the built-in Lua ftplugin m
 assert(not vim.b.ts_highlight, 'the same query must fall back for a Lua buffer')
 assert(vim.bo.syntax == 'lua', 'Lua must use Vim syntax highlighting')
 
+local function unloaded_file(suffix, line)
+  local filename = vim.fn.tempname() .. suffix
+  vim.fn.writefile({ line }, filename)
+  local bufnr = vim.fn.bufadd(filename)
+  assert(not vim.api.nvim_buf_is_loaded(bufnr))
+  return bufnr
+end
+
+local unloaded = unloaded_file('.lua', 'local value = 2')
+vim.treesitter.start(unloaded)
+assert(vim.api.nvim_buf_is_loaded(unloaded))
+assert(not vim.b[unloaded].ts_highlight and vim.bo[unloaded].syntax == 'lua', 'unloaded Lua buffer must fall back')
+
+local explicit = unloaded_file('.txt', 'let value = 2')
+vim.treesitter.start(explicit, 'vim')
+assert(vim.treesitter.highlighter.active[explicit].tree:lang() == 'vim', 'start must honor an explicit language after loading')
+
 local settled = false
 vim.schedule(function()
   settled = true

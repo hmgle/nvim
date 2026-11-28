@@ -61,11 +61,15 @@ function vim.treesitter.start(bufnr, lang)
   if not bufnr or bufnr == 0 then
     bufnr = vim.api.nvim_get_current_buf()
   end
-  local parser = vim.treesitter.get_parser(bufnr, lang)
-  if parser then
-    return start_checked(bufnr, parser)
+  -- Match native start()'s loading behavior, including the swapfile prompt.
+  if not vim.api.nvim_buf_is_loaded(bufnr) then
+    if vim.api.nvim_buf_get_name(bufnr) ~= '' then
+      pcall(vim.api.nvim_buf_call, bufnr, vim.cmd.edit)
+    else
+      vim.fn.bufload(bufnr)
+    end
   end
-  return native_start(bufnr, lang)
+  start_checked(bufnr, assert(vim.treesitter.get_parser(bufnr, lang)))
 end
 
 local function maybe_start(bufnr)
