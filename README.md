@@ -72,7 +72,8 @@ nvim --headless "+Lazy! update nvim-treesitter nvim-treesitter-textobjects" +qa
 ```
 
 After either operation, synchronize the parsers with the checked-out queries.
-This step waits for missing parsers to install and existing parsers to update.
+This step repairs incomplete installations, updates existing parsers, and checks
+that the expected parser and query files are present.
 It exits nonzero on failure and can be rerun even if the plugin checkout is
 already at the required revision.
 
