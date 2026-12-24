@@ -1192,6 +1192,10 @@ return {
     },
     config = function()
       require('noice').setup {
+        views = {
+          -- Keep the command line above hlslens' statusline float (zindex 150).
+          cmdline = { zindex = 200 },
+        },
         cmdline = {
           view = 'cmdline',
           format = {
